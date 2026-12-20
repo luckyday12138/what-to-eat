@@ -49,6 +49,8 @@ data class Dish(
     val steps: List<String> = emptyList(),
     /** 主要食材 */
     val ingredients: List<String> = emptyList(),
+    /** 从菜单上认下来的实价（元）。有就显示真价，没有才按食材估 */
+    val menuPrice: Int? = null,
 ) {
     val priceText: String
         get() = when (priceLevel) {
@@ -67,11 +69,12 @@ data class Dish(
 
     /** 小圆标里只放得下一两个字符，直接给「¥8」这种能看懂的写法 */
     val priceShort: String
-        get() = "¥" + PriceTag.money(name, ingredients, priceLevel)
+        get() = "¥" + (menuPrice?.toString() ?: PriceTag.money(name, ingredients, priceLevel))
 
     /** 估算说明，例：自制约 20 元。口径是买菜成本，写明「自制」才不会被当成外卖价 */
     val priceHint: String
-        get() = "自制约 " + PriceTag.money(name, ingredients, priceLevel) + " 元"
+        get() = menuPrice?.let { "菜单价 $it 元" }
+            ?: ("自制约 " + PriceTag.money(name, ingredients, priceLevel) + " 元")
 
     /** 详情页展示用的完整菜谱：内置详版 > 自带步骤 > 品类模板 */
     val recipe: Recipe

@@ -3,6 +3,9 @@ package com.chisha.desktop
 import com.chisha.data.ChishaRepo
 import com.chisha.data.DishAuto
 import com.chisha.data.MealZh
+import com.chisha.data.MenuCard
+import com.chisha.data.MenuDish
+import com.chisha.data.mergeCards
 import com.chisha.data.NetMeal
 import com.chisha.data.OnlineSource
 import com.chisha.data.Origin
@@ -273,6 +276,33 @@ fun runSelfCheck() {
             println("       今日 ${slot0.label} 已可重新抽签")
         }
     }.onFailure { println("[SKIP] 撤销检查异常：${it.message}") }
+
+    // 17. 合并两份菜单：同名只留一条，缺价/缺备注互补，别的照搬
+    runCatching {
+        val a = MenuCard(
+            id = "t-a", title = "上页",
+            items = listOf(
+                MenuDish("糖醋排骨", price = 48, note = ""),
+                MenuDish("米饭", price = 3, note = "管饱", picked = false),
+            ),
+        )
+        val b = MenuCard(
+            id = "t-b", title = "下页",
+            items = listOf(
+                MenuDish("糖醋排骨", price = null, note = "微甜"),
+                MenuDish("糍粑鱼", price = 45, note = ""),
+            ),
+        )
+        val m = mergeCards(a, b)
+        check("合并后道数对", m.count == 3, "得到 ${m.count} 道：${m.items.map { it.name }}")
+        val rib = m.items.first { it.name == "糖醋排骨" }
+        check("合并后同名不重复且留住价格", rib.price == 48, "价=${rib.price}")
+        check("合并后把另一页的备注补上", rib.note == "微甜", "备注=${rib.note}")
+        val rice = m.items.first { it.name == "米饭" }
+        check("合并后保留原来的勾选", !rice.picked && rice.note == "管饱", "勾=${rice.picked} 备注=${rice.note}")
+        check("合并后新菜照搬", m.items.any { it.name == "糍粑鱼" && it.price == 45 }, "缺糍粑鱼")
+        println("       合并结果: " + m.items.joinToString("、") { "${it.name}(¥${it.price ?: "-"})" })
+    }.onFailure { println("[SKIP] 菜单合并检查异常：${it.message}") }
 
     println()
     println("自动补全（只给菜名，其他全推）：")

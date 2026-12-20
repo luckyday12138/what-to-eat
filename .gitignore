@@ -15,3 +15,8 @@ _assets_raw/
 # 引擎中间产物与临时压缩包（正式的安装包单独用 -f 提交，见 README）
 androidApp/build/outputs/
 *.zip
+
+# 调试日志与 OCR 测试图
+_tools/*.txt
+_tools/*.ps1.bak
+_ocr/

@@ -65,6 +65,7 @@ fun LibraryScreen(
     onOpenRecipe: (Dish) -> Unit = {},
     startCreating: Boolean = false,
     startName: String = "",
+    onOpenMenuBook: () -> Unit = {},
 ) {
     val repo = ChishaRepo.instance
     val p = LocalPalette.current
@@ -95,6 +96,21 @@ fun LibraryScreen(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(p.card)
+                        .border(1.dp, p.cardBorder, RoundedCornerShape(99.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onOpenMenuBook()
+                        }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("菜单本", color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
                 Box(
                     Modifier
                         .clip(CircleShape)

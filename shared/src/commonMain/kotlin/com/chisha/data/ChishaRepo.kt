@@ -85,6 +85,7 @@ class ChishaRepo private constructor() {
         note: String,
         ingredients: List<String> = emptyList(),
         steps: List<String> = emptyList(),
+        menuPrice: Int? = null,
     ): Dish {
         val id = "u_" + PlatformStore.nowMillis().toString(36) + Random.nextInt(1000, 9999)
         val dish = Dish(
@@ -102,6 +103,7 @@ class ChishaRepo private constructor() {
             note = note,
             ingredients = ingredients,
             steps = steps,
+            menuPrice = menuPrice,
         )
         upsert(dish)
         return dish

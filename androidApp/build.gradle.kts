@@ -15,8 +15,8 @@ android {
         applicationId = "com.chisha.app"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.2"
+        versionCode = 7
+        versionName = "1.5"
     }
 
     buildFeatures {

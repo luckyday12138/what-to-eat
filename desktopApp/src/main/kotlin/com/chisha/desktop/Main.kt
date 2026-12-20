@@ -22,6 +22,12 @@ fun main(args: Array<String>) {
         return
     }
 
+    // 菜单识别自检：--menucheck 图片路径，真跑一遍 OCR + 切词，把菜名和价格打出来（不弹窗口）
+    argValue(args, "--menucheck")?.let { path ->
+        runMenuCheck(path)
+        return
+    }
+
     // 换菜流自检：--feedtest N，连续取 N 道，看会不会打转（不弹窗口）
     argValue(args, "--feedtest")?.let { n ->
         runFeedTest(n.toIntOrNull() ?: 15)
@@ -53,6 +59,10 @@ fun main(args: Array<String>) {
     val demoResult = args.contains("--result")
     val demoEditor = args.joinToString(" ").contains("--editor")
     val demoEditorName = argValue(args, "--editor").orEmpty()
+    val demoMenu = args.contains("--menusheet")
+    val openMenuBook = args.contains("--menubook")
+    val demoMenuDetail = args.contains("--menudetail")
+    val demoSpinMenu = args.contains("--spinmenu")
 
     application {
         Window(
@@ -68,6 +78,10 @@ fun main(args: Array<String>) {
                 demoResult = demoResult,
                 demoEditor = demoEditor,
                 demoEditorName = demoEditorName,
+                demoMenu = demoMenu,
+                openMenuBook = openMenuBook,
+                demoMenuDetail = demoMenuDetail,
+                demoSpinMenu = demoSpinMenu,
             )
         }
     }

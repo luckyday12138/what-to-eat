@@ -55,6 +55,9 @@ import com.chisha.core.greeting
 import com.chisha.core.slotOfHour
 import com.chisha.data.ChishaRepo
 import com.chisha.data.Dish
+import com.chisha.data.DishAuto
+import com.chisha.data.MenuCard
+import com.chisha.data.MenuParser
 import com.chisha.data.Origin
 import com.chisha.data.OnlineSource
 import com.chisha.data.PickMode
@@ -80,6 +83,9 @@ fun TodayScreen(
     /** 当前餐段由 App 持有：切换时背景光晕要跟着变，否则点了「夜宵」背景还是晚餐色 */
     slot: Slot,
     onSlotChange: (Slot) -> Unit = {},
+    /** 菜单本里点「转这桌」时带进来的一份菜单：盘面只从它抽，不进菜库 */
+    menu: MenuCard? = null,
+    onExitMenu: () -> Unit = {},
 ) {
     val repo = ChishaRepo.instance
     val p = LocalPalette.current
@@ -110,16 +116,45 @@ fun TodayScreen(
         return Picker.variety(Picker.sample(pool, w, 18), 6)
     }
 
-    // 进首页先在后台把网络池热起来（不占首屏时间，也不影响当前模式）
-    LaunchedEffect(Unit) {
-        OnlineSource.prefetch(slot)
+    // 菜单模式：把这份菜单的菜临时变成盘面上的菜（不落库，退出菜单就散）
+    fun menuWheel(m: MenuCard): List<Dish> {
+        val dishes = m.items.filter { it.picked && it.name.isNotBlank() }.map { md ->
+            val d = DishAuto.draft(md.name)
+            Dish(
+                id = "menu:" + md.name,
+                name = md.name,
+                slots = d.slots,
+                cuisine = d.cuisine,
+                tags = d.tags,
+                imageKey = d.imageKey,
+                priceLevel = md.price?.let { MenuParser.levelOfPrice(it) } ?: d.priceLevel,
+                spicy = d.spicy,
+                note = md.note,
+                ingredients = d.ingredients,
+                steps = d.steps,
+                menuPrice = md.price,
+            )
+        }
+        // 菜单上的菜多于 6 道时轮着换一批，别每次都同一盘
+        return if (dishes.size <= 6) dishes else dishes.shuffled().take(6)
     }
 
-    // 只跟餐段和模式走。不跟 dishes.size：收一道菜回首页，轮盘不该整盘换掉（还会白耗池子里的菜）
-    LaunchedEffect(slot, smart) {
+    // 进首页先在后台把网络池热起来（不占首屏时间，也不影响当前模式）
+    LaunchedEffect(Unit) {
+        if (menu == null) OnlineSource.prefetch(slot)
+    }
+
+    // 只跟餐段、模式和菜单走。不跟 dishes.size：收一道菜回首页，轮盘不该整盘换掉（还会白耗池子里的菜）
+    LaunchedEffect(slot, smart, menu?.id) {
         spinning = false
         angle.snapTo(0f)
         touched = false
+        if (menu != null) {
+            // 用菜单转的时候完全不去联网：这桌有什么就转什么
+            netting = false
+            wheel = menuWheel(menu)
+            return@LaunchedEffect
+        }
         if (!smart) {
             netting = false
             wheel = localWheel()
@@ -211,6 +246,61 @@ fun TodayScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+
+        // 菜单模式：明确告诉用户这一盘来自哪份菜单，随时能退回平常的抽法
+        if (menu != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.accent.copy(alpha = 0.12f))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "正在用「${menu.title}」转",
+                    color = p.accent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                // 菜单上不超过 6 道时，整份都上盘了，换一批也没变化，索性不给
+                if (menu.pickedCount > 6) {
+                    Text(
+                        "换一批",
+                        color = p.sub,
+                        fontSize = 12.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                // 菜单上的菜比盘子多时，换一批才能转得到后面几道
+                                wheel = menuWheel(menu)
+                                result = null
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                    Spacer(Modifier.width(2.dp))
+                }
+                Text(
+                    "退出",
+                    color = p.sub,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onExitMenu()
+                        }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+
         SlotSwitcher(selected = slot, onSelect = { onSlotChange(it); result = null })
         Spacer(Modifier.height(12.dp))
 
@@ -236,14 +326,18 @@ fun TodayScreen(
                     // 菜库空 / 全被禁用：转盘点不动，得告诉用户怎么办
                     if (wheel.isEmpty()) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("菜库还没有可选的菜", color = p.sub, fontSize = 13.sp)
+                            Text(
+                                if (menu != null) "这份菜单里没有可转的菜" else "菜库还没有可选的菜",
+                                color = p.sub,
+                                fontSize = 13.sp,
+                            )
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "去菜库添加或开启几道",
-                                color = p.accent,
+                                if (menu != null) "回菜单本把想吃的勾上" else "去菜库添加或开启几道",
+                                color = if (menu != null) p.faint else p.accent,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clickable { onGoLibrary() },
+                                modifier = Modifier.clickable(enabled = menu == null) { onGoLibrary() },
                             )
                         }
                     } else {
@@ -282,8 +376,8 @@ fun TodayScreen(
                         if (wheel.size < 3) {
                             scope.launch {
                                 // 先把本地盘补满（立刻），网络菜到了再换 —— 别让用户盯着半个盘子
-                                wheel = localWheel()
-                                if (smart) {
+                                wheel = if (menu != null) menuWheel(menu) else localWheel()
+                                if (menu == null && smart) {
                                     val nets = OnlineSource.batch(8, slot)
                                     if (nets.isNotEmpty()) wheel = Picker.variety(nets.map { it.toDish(slot) }, 6)
                                 }
@@ -361,7 +455,7 @@ fun TodayScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (result == null) {
+                    if (result == null && menu == null) {
                         ModeSwitch(
                             smart = smart,
                             onToggle = { on ->

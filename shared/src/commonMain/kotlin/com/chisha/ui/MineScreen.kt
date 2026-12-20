@@ -46,6 +46,7 @@ import com.chisha.ui.theme.paletteOf
 import com.chisha.core.PlatformStore
 import com.chisha.core.slotOfHour
 import com.chisha.data.OnlineSource
+import com.chisha.data.MenuOcr
 import com.chisha.data.SourceHub
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -57,6 +58,7 @@ fun MineScreen() {
 
     var showExport by remember { mutableStateOf(false) }
     var showImport by remember { mutableStateOf(false) }
+    var showOcr by remember { mutableStateOf(false) }
     var srcPref by remember { mutableStateOf(SourceHub.preferred) }
 
     val accepted = repo.totalAccepted()
@@ -308,6 +310,36 @@ fun MineScreen() {
         }
 
         Spacer(Modifier.height(24.dp))
+        Text("菜单识别", color = p.sub, fontSize = 12.sp)
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.card).padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("拍菜单时用的文字识别", color = p.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (MenuOcr.keys().hasTencent || MenuOcr.keys().hasBaidu || MenuOcr.keys().hasMs) {
+                        "当前：${MenuOcr.activeLabel()}，快且准"
+                    } else {
+                        "当前：${MenuOcr.activeLabel()}，能用但限速；填国内 key 更快"
+                    },
+                    color = p.faint,
+                    fontSize = 11.sp,
+                )
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(p.accent.copy(alpha = 0.14f))
+                    .clickable { showOcr = true }
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+            ) {
+                Text("配置", color = p.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
         Text("数据", color = p.sub, fontSize = 12.sp)
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -317,7 +349,7 @@ fun MineScreen() {
 
         Spacer(Modifier.height(26.dp))
         Text(
-            "今天吃什么 · 1.2  ·  Kotlin Multiplatform\nAndroid / iOS / 桌面 / Web 同一套代码",
+            "今天吃什么 · 1.5  ·  Kotlin Multiplatform\nAndroid / iOS / 桌面 / Web 同一套代码",
             color = p.faint,
             fontSize = 11.sp,
             lineHeight = 17.sp,
@@ -389,6 +421,108 @@ fun MineScreen() {
                     PillButton("导入") {
                         msg = if (repo.importJson(text)) "成功导入" else "格式不对，检查一下"
                     }
+                }
+            }
+        }
+    }
+    if (showOcr) {
+        OcrKeyDialog(onDismiss = { showOcr = false })
+    }
+}
+
+/** 菜单识别的 key 配置：留空就是公共接口，填了国内的就优先走国内的 */
+@Composable
+private fun OcrKeyDialog(onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+
+    var form by remember { mutableStateOf(MenuOcr.keys()) }
+    var saved by remember { mutableStateOf(false) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(p.bgBottom)
+                .border(1.dp, p.cardBorder, RoundedCornerShape(24.dp))
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp),
+        ) {
+            Text("识别服务", style = MaterialTheme.typography.titleLarge, color = p.text)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "都留空也能用（公共接口，有限速）。填任意一家有 key 的通道就会优先走它，越快越准。",
+                color = p.faint,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            )
+
+            Spacer(Modifier.height(14.dp))
+            Text("腾讯云 OCR", color = p.sub, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = form.tencentId,
+                onValueChange = { form = form.copy(tencentId = it.trim()); saved = false },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                label = { Text("SecretId") },
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = form.tencentSecret,
+                onValueChange = { form = form.copy(tencentSecret = it.trim()); saved = false },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                label = { Text("SecretKey") },
+            )
+
+            Spacer(Modifier.height(14.dp))
+            Text("百度 OCR（二者选一即可）", color = p.sub, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = form.baiduKey,
+                onValueChange = { form = form.copy(baiduKey = it.trim()); saved = false },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                label = { Text("API Key") },
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = form.baiduSecret,
+                onValueChange = { form = form.copy(baiduSecret = it.trim()); saved = false },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                label = { Text("Secret Key") },
+            )
+
+            Spacer(Modifier.height(14.dp))
+            Text("魔搭 ModelScope（Qwen 视觉，填了最快）", color = p.sub, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = form.msKey,
+                onValueChange = { form = form.copy(msKey = it.trim()); saved = false },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                label = { Text("ms- 开头的 Access Token") },
+            )
+
+            if (saved) {
+                Spacer(Modifier.height(10.dp))
+                Text("已保存，下次拍菜单生效", color = p.accent, fontSize = 11.sp)
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text("关闭", color = p.sub) }
+                PillButton("保存") {
+                    MenuOcr.saveKeys(form)
+                    saved = true
                 }
             }
         }
